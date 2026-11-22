@@ -1,0 +1,30 @@
+# 运行产物与本地数据，一律不入库
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 抓取结果（含学生录音、题干图片、成绩）
+work/
+batch_output/
+*.mp3
+*.wav
+*.m4a
+*.mp4
+*.jpg
+*.jpeg
+*.png
+
+# 登录态与失败截图
+state.json
+login_failed.png
+
+# 报告产物
+*.docx
+*.pdf
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
