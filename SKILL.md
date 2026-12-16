@@ -7,7 +7,7 @@ description_zh: 抓取讯飞英语智慧教学平台的听说测试个人报告�
 description_en: Fetches a student's listening and speaking test reports from the iFLYTEK smart teaching platform (jkpt.koukao.cn), transcribes speaking recordings with faster-whisper, scores each speaking item on five dimensions, aggregates listening answers and error types, and produces DOCX analysis reports.
 examples_zh: ["分析一下我最近一次听说测试", "把 11 套口语成绩做个趋势对比", "整理一份听力专项分析报告"]
 examples_en: ["Analyze my most recent listening and speaking test", "Compare my speaking scores across the last 11 tests", "Build a listening-focused analysis report"]
-version: 1.1.0
+version: 1.2.0
 author: TonyV2Intl
 agent_created: true
 ---
@@ -19,7 +19,7 @@ agent_created: true
 
 ```
 登录 → 拉考试列表 → 逐场抓取（录音/图片/视频/答案） → ASR 转写 → 疑似点定位
-     → 逐题五维分析 → 逐板块对照附录 → HTML → DOCX →（可选）多套汇总
+     → 逐题五维分析 → 错题卡内联 → HTML → DOCX →（可选）多套汇总
 ```
 
 平台结构与接口细节见 `references/platform-notes.md`；判定口径见 `references/analysis-rules.md`；
@@ -199,22 +199,25 @@ python scripts/render_report.py --dataset work/2026-11-16/dataset.json \
 python scripts/html_to_docx.py work/2026-11-16/report.html work/2026-11-16/report.docx
 ```
 
-报告含：成绩概览、逐题五维表、失分归因、改进动作、附录 A（扣分题全录 + 听力缺口）、
-附录 B（题干图片）、附录 C（口径说明）。
+报告含：成绩概览、板块得分表、听力总述、口语错题逐题订正、语言错误清单、与上一场对比、下一步、口径说明。
 
-**逐板块对照附录（硬性要求，见 `references/report-spec.md` §2.2）**：
-每个板块（Ⅰ-A / Ⅰ-B / Ⅱ-A·Ⅱ-B / Ⅱ-C / Ⅱ-D / Ⅱ-E / Ⅱ-F）都要列出
-①**我的作答** ②**平台给出的全部标准答案示例** ③对应分析。满分题不跳过，参考答案示例逐条照录
-（不得只挑一条，不得写「平台不提供标准答案」）。看图说话的四格漫画必须嵌在正文该板块内。
+**错题卡内联（硬性要求，见 `references/report-spec.md` §2.2）**：
+
+- **只放错题**：口语 `earned < max`、听力 `correct == false`。满分题不进正文，只在板块得分表出现。
+- **不设附录**：错题卡直接放在对应板块（Ⅱ-C / Ⅱ-D / Ⅱ-E / Ⅱ-F）小节内，文末不再有逐题对照附录。
+- 每张错题卡固定顺序：**题面**（听力含四选项；看图说话含四格图）→ **我的作答** → **标准答案示例**
+  （平台 `ref` 全部照录、编号；听力写「我选 X ｜ 正解 Y」+ 原文）→ **分析**（对照示例说差距，
+  引原词）→ **建议**（给可执行句式/动作）。
+- 看图说话的四格漫画嵌在题卡题面处；朗读段（Ⅱ-A/Ⅱ-B）只记分不列题。
 
 ```bash
-python3 scripts/build_appendix.py \
+python3 scripts/build_mistake_cards.py \
     --dataset work/2026-11-16/dataset.json \
     --listening work/listening/<taskId>/listening.json \
-    --out work/2026-11-16/appendix.md
+    --out work/2026-11-16/mistakes.md
 ```
 
-生成的附录并入报告（手写版式时整段插入附录与口径说明之间；`render_report.py` 路径下作为附录 D）。
+脚本只生成错题数据骨架，分析与建议由撰写者补写（占位 `（待填）` 不得留到交付）。
 
 ## 7. 多套汇总（可选）
 
@@ -243,7 +246,7 @@ work/
     dataset.json                 # 客观指标 + 参考答案示例 + 图片路径
     review_packet.md             # ★ 分析唯一输入
     analysis.json                # 逐题判定
-    appendix.md                  # ★ 逐板块对照附录（build_appendix.py）
+    mistakes.md                  # 错题卡骨架（build_mistake_cards.py）
     report.html / report.docx
 ```
 
