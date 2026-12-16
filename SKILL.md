@@ -7,7 +7,7 @@ description_zh: 抓取讯飞英语智慧教学平台的听说测试个人报告�
 description_en: Fetches a student's listening and speaking test reports from the iFLYTEK smart teaching platform (jkpt.koukao.cn), transcribes speaking recordings with faster-whisper, scores each speaking item on five dimensions, aggregates listening answers and error types, and produces DOCX analysis reports.
 examples_zh: ["分析一下我最近一次听说测试", "把 11 套口语成绩做个趋势对比", "整理一份听力专项分析报告"]
 examples_en: ["Analyze my most recent listening and speaking test", "Compare my speaking scores across the last 11 tests", "Build a listening-focused analysis report"]
-version: 1.0.0
+version: 1.1.0
 author: TonyV2Intl
 agent_created: true
 ---
@@ -19,7 +19,7 @@ agent_created: true
 
 ```
 登录 → 拉考试列表 → 逐场抓取（录音/图片/视频/答案） → ASR 转写 → 疑似点定位
-     → 逐题五维分析 → HTML → DOCX →（可选）多套汇总
+     → 逐题五维分析 → 逐板块对照附录 → HTML → DOCX →（可选）多套汇总
 ```
 
 平台结构与接口细节见 `references/platform-notes.md`；判定口径见 `references/analysis-rules.md`；
@@ -186,8 +186,9 @@ D 段先看图（`files[]` 里的图片），E 段先读题干转写（`prompt_s
 照 `review_packet.md` 写 `analysis.json`（结构见 `references/report-spec.md`）。
 判定词只能取四个：**达标 / 部分达标 / 未达标 / 无法判定**。
 
-- 满分题跳过（`render_report.py` 会自动略过）。
-- 每条判定都要挂证据：时间点、原词、或参考答案对应项。
+- 正文逐题分析只写扣分题（满分题在板块表与附录里体现）。
+- 每条判定都要挂证据：时间点、原词、或参考答案示例的对应项；说「缺哪个角度」时要能对上 `ref` 里具体某条。
+- 每个板块的分析都要**对照平台参考答案示例**：平台对口语开放题随题返回 1～3 条参考答案示例（`dataset.json items[].ref`），这是判断「内容切题/覆盖面」的依据，不许凭感觉写「不够完整」。
 - 语法维度写「疑似」，`risk` 标 `high` 的片段不作结论。
 
 ## 6. 出报告
@@ -200,6 +201,20 @@ python scripts/html_to_docx.py work/2026-11-16/report.html work/2026-11-16/repor
 
 报告含：成绩概览、逐题五维表、失分归因、改进动作、附录 A（扣分题全录 + 听力缺口）、
 附录 B（题干图片）、附录 C（口径说明）。
+
+**逐板块对照附录（硬性要求，见 `references/report-spec.md` §2.2）**：
+每个板块（Ⅰ-A / Ⅰ-B / Ⅱ-A·Ⅱ-B / Ⅱ-C / Ⅱ-D / Ⅱ-E / Ⅱ-F）都要列出
+①**我的作答** ②**平台给出的全部标准答案示例** ③对应分析。满分题不跳过，参考答案示例逐条照录
+（不得只挑一条，不得写「平台不提供标准答案」）。看图说话的四格漫画必须嵌在正文该板块内。
+
+```bash
+python3 scripts/build_appendix.py \
+    --dataset work/2026-11-16/dataset.json \
+    --listening work/listening/<taskId>/listening.json \
+    --out work/2026-11-16/appendix.md
+```
+
+生成的附录并入报告（手写版式时整段插入附录与口径说明之间；`render_report.py` 路径下作为附录 D）。
 
 ## 7. 多套汇总（可选）
 
@@ -225,9 +240,10 @@ work/
       <学生>/*.json              # 逐题转写
       PROMPT/*.json              # 题干视频转写
       _index.json                # 汇总索引
-    dataset.json                 # 客观指标 + 参考答案 + 图片路径
+    dataset.json                 # 客观指标 + 参考答案示例 + 图片路径
     review_packet.md             # ★ 分析唯一输入
     analysis.json                # 逐题判定
+    appendix.md                  # ★ 逐板块对照附录（build_appendix.py）
     report.html / report.docx
 ```
 
